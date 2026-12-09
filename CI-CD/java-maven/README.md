@@ -1,5 +1,7 @@
 # Java build with Maven
 
+[Read the complete CI/CD walkthrough](WALKTHROUGH.md) for the application, pipeline YAML, runner setup, and deployment explanation.
+
 A shipping calculator with a webpage and a Java 21 backend. Orders below Rs 500 have a Rs 50 shipping charge. Orders of Rs 500 or more have free shipping. Negative amounts are rejected.
 
 The GitHub Actions workflow builds the application, runs the tests, checks the packaged program, and saves the JAR and test reports.

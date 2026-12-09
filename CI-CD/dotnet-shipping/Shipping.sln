@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shipping.Web", "src/Shipping.Web/Shipping.Web.csproj", "{62544EAB-AD86-4198-8EC0-EC22AFD05515}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shipping.Tests", "tests/Shipping.Tests/Shipping.Tests.csproj", "{BD1D4024-C75A-4595-995E-66C72340B536}"
+EndProject
+Global
+    GlobalSection(SolutionConfigurationPlatforms) = preSolution
+        Debug|Any CPU = Debug|Any CPU
+        Release|Any CPU = Release|Any CPU
+    EndGlobalSection
+    GlobalSection(ProjectConfigurationPlatforms) = postSolution
+        {62544EAB-AD86-4198-8EC0-EC22AFD05515}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {62544EAB-AD86-4198-8EC0-EC22AFD05515}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {62544EAB-AD86-4198-8EC0-EC22AFD05515}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {62544EAB-AD86-4198-8EC0-EC22AFD05515}.Release|Any CPU.Build.0 = Release|Any CPU
+        {BD1D4024-C75A-4595-995E-66C72340B536}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {BD1D4024-C75A-4595-995E-66C72340B536}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {BD1D4024-C75A-4595-995E-66C72340B536}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {BD1D4024-C75A-4595-995E-66C72340B536}.Release|Any CPU.Build.0 = Release|Any CPU
+    EndGlobalSection
+EndGlobal

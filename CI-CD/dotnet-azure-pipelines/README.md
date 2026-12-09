@@ -4,6 +4,21 @@ The same shipping calculator as the Java project, with an ASP.NET Core backend. 
 
 Orders below Rs 500 have a Rs 50 shipping charge. Orders of Rs 500 or more have free shipping. Amounts must be non-negative whole rupees.
 
+## Verified pipeline run
+
+The first complete Azure Pipelines run passed on **9 December 2026**:
+
+- Run: **shipping-20261209.1**.
+- Both stages passed: **Build and test** and **Deploy to local Docker**.
+- Tests: **11 passed, 0 failed**.
+- One application artifact published.
+- Deployed image: `dotnet-shipping:2206ff675f4b7811dbd46b394b314ace1f026b3e`.
+- Website checked at `http://localhost:8083`: Rs 499 order, Rs 50 shipping, Rs 549 total.
+
+[Open the Azure run](https://dev.azure.com/aasritha-devops-lab/dotnet-cicd-practice/_build/results?buildId=1&view=results) — this project is private, so access is required.
+
+[Read the setup and pipeline walkthrough](WALKTHROUGH.md). [Read the recorded verification results](docs/EVIDENCE.md).
+
 ## Run locally with Docker
 
 Open this folder in PowerShell, with Docker Desktop running in Linux container mode:
@@ -56,7 +71,7 @@ dotnet run --project src/Shipping.Web --urls http://localhost:8083
 
 ## Pipeline setup
 
-The YAML is prepared in this folder. It must be connected to Azure DevOps before it can run; creating the file alone does not create an Azure pipeline.
+The pipeline is connected to the GitHub repository through Azure DevOps. The steps below describe how to reproduce that setup.
 
 In the private Azure DevOps project, choose **Pipelines > New pipeline > GitHub**, select the `Devops` repository, then choose **Existing Azure Pipelines YAML file** and `/CI-CD/dotnet-azure-pipelines/azure-pipelines.yml` on `main` after the files are pushed.
 
@@ -66,7 +81,7 @@ The Deploy stage requires an Azure Pipelines Windows self-hosted agent in an age
 
 After a successful build on `main`, deployment downloads the artifact from the same run and creates a Docker image tagged with the source commit. It does not rebuild the C# source. The script replaces the `dotnet-shipping` container on port 8083 and checks `/health`, the page, and the quote API. It attempts to restore the previous container if those checks fail. Pull requests do not deploy.
 
-Until the pool and pipeline are configured, this is a local application with a prepared pipeline, not a verified Azure DevOps deployment. Multiple concurrent deployment runs must be avoided while using the same local container and port.
+The pool and pipeline were configured and the full deployment passed in the run recorded above. Multiple concurrent deployment runs must be avoided while using the same local container and port. A recorded success does not mean the laptop, agent, or Docker is always running.
 
 ## API
 

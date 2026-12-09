@@ -4,13 +4,13 @@ trigger:
   branches:
     include: [main]
   paths:
-    include: [CI-CD/dotnet-shipping/**]
+    include: [CI-CD/dotnet-azure-pipelines/**]
 
 pr:
   branches:
     include: [main]
   paths:
-    include: [CI-CD/dotnet-shipping/**]
+    include: [CI-CD/dotnet-azure-pipelines/**]
 
 parameters:
   - name: localAgentPool
@@ -18,7 +18,7 @@ parameters:
     default: ShippingLocal
 
 variables:
-  projectDirectory: CI-CD/dotnet-shipping
+  projectDirectory: CI-CD/dotnet-azure-pipelines
   buildConfiguration: Release
 
 stages:
@@ -97,6 +97,6 @@ stages:
             displayName: Deploy and check website
             inputs:
               targetType: filePath
-              filePath: $(Build.SourcesDirectory)/CI-CD/dotnet-shipping/deploy.ps1
+              filePath: $(Build.SourcesDirectory)/CI-CD/dotnet-azure-pipelines/deploy.ps1
               arguments: '-ArtifactDirectory "$(Pipeline.Workspace)/dotnet-shipping" -ImageTag "$(Build.SourceVersion)"'
               workingDirectory: $(Build.SourcesDirectory)

@@ -58,7 +58,7 @@ dotnet run --project src/Shipping.Web --urls http://localhost:8083
 
 The YAML is prepared in this folder. It must be connected to Azure DevOps before it can run; creating the file alone does not create an Azure pipeline.
 
-In the private Azure DevOps project, choose **Pipelines > New pipeline > GitHub**, select the `Devops` repository, then choose **Existing Azure Pipelines YAML file** and `/CI-CD/dotnet-shipping/azure-pipelines.yml` on `main` after the files are pushed.
+In the private Azure DevOps project, choose **Pipelines > New pipeline > GitHub**, select the `Devops` repository, then choose **Existing Azure Pipelines YAML file** and `/CI-CD/dotnet-azure-pipelines/azure-pipelines.yml` on `main` after the files are pushed.
 
 The Build stage uses the free Microsoft-hosted Ubuntu allocation. It restores packages, compiles, runs tests, and saves the published application as a pipeline artifact. Stay within the organization's free limits; do not purchase extra parallel jobs for this exercise.
 

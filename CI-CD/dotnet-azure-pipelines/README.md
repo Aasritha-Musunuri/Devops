@@ -19,6 +19,19 @@ The first complete Azure Pipelines run passed on **9 December 2026**:
 
 [Read the setup and pipeline walkthrough](WALKTHROUGH.md). [Read the recorded verification results](docs/EVIDENCE.md).
 
+## Project reference
+
+- [Pipeline YAML](azure-pipelines.yml): build, test, artifact publication, and local deployment stages.
+- [Walkthrough with the full YAML and explanations](WALKTHROUGH.md): setup, commands, agent configuration, and deployment flow.
+- [Local Dockerfile](Dockerfile): build and test from source.
+- [Deployment Dockerfile](Dockerfile.deploy): package the application published by CI.
+- [PowerShell deployment script](deploy.ps1): replace the container, check the application, and attempt rollback on failure.
+- [C# application](src/Shipping.Web/Program.cs) and [shipping calculation](src/Shipping.Web/ShippingCalculator.cs).
+- [Automated tests](tests/Shipping.Tests/ShippingTests.cs).
+- [Evidence record](docs/EVIDENCE.md) and [screenshot folder](docs/screenshots/).
+
+The evidence record lists filenames for the screenshots. The original images will be added separately; no screenshot links are embedded until the files are available.
+
 ## Run locally with Docker
 
 Open this folder in PowerShell, with Docker Desktop running in Linux container mode:

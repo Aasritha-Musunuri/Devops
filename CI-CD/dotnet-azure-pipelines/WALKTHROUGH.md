@@ -272,3 +272,112 @@ Invoke-RestMethod 'http://localhost:8083/api/shipping?amount=499'
 ```
 
 If deployment waits, check agent connectivity, pool name, Windows capability, and pipeline authorization. If Docker commands fail, check Desktop's engine. If replacement fails, inspect the task output and container logs before rebuilding. Stopping the agent prevents new jobs but does not stop an already running container. Stopping Docker or the laptop makes the website unavailable.
+
+## Complete pipeline YAML
+
+This is the pipeline configuration used for the recorded deployment. The executable source is [azure-pipelines.yml](azure-pipelines.yml); use that file when configuring Azure DevOps. If the pipeline changes later, update this explanation and snapshot with it.
+
+```yaml
+name: shipping-$(Date:yyyyMMdd).$(Rev:r)
+
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [CI-CD/dotnet-azure-pipelines/**]
+
+pr:
+  branches:
+    include: [main]
+  paths:
+    include: [CI-CD/dotnet-azure-pipelines/**]
+
+parameters:
+  - name: localAgentPool
+    type: string
+    default: ShippingLocal
+
+variables:
+  projectDirectory: CI-CD/dotnet-azure-pipelines
+  buildConfiguration: Release
+
+stages:
+  - stage: Build
+    displayName: Build and test
+    jobs:
+      - job: BuildShipping
+        pool:
+          vmImage: ubuntu-latest
+        timeoutInMinutes: 15
+        steps:
+          - checkout: self
+            persistCredentials: false
+
+          - task: UseDotNet@2
+            displayName: Set up .NET 10
+            inputs:
+              packageType: sdk
+              version: 10.0.x
+
+          - script: dotnet restore Shipping.sln
+            displayName: Restore NuGet packages
+            workingDirectory: $(projectDirectory)
+
+          - script: dotnet build Shipping.sln -c $(buildConfiguration) --no-restore
+            displayName: Build application and tests
+            workingDirectory: $(projectDirectory)
+
+          - script: dotnet test Shipping.sln -c $(buildConfiguration) --no-build --logger trx --results-directory "$(Agent.TempDirectory)/shipping-tests"
+            displayName: Run calculator and website tests
+            workingDirectory: $(projectDirectory)
+
+          - task: PublishTestResults@2
+            displayName: Save test results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: '*.trx'
+              searchFolder: $(Agent.TempDirectory)/shipping-tests
+              failTaskOnFailedTests: true
+              failTaskOnMissingResultsFile: true
+
+          - script: dotnet publish src/Shipping.Web/Shipping.Web.csproj -c $(buildConfiguration) --no-build -o "$(Build.ArtifactStagingDirectory)/shipping"
+            displayName: Publish tested application
+            workingDirectory: $(projectDirectory)
+
+          - task: PublishPipelineArtifact@1
+            displayName: Save application artifact
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)/shipping
+              artifact: dotnet-shipping
+
+  - stage: Deploy
+    displayName: Deploy to local Docker
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - job: DeployShipping
+        pool:
+          name: ${{ parameters.localAgentPool }}
+          demands:
+            - Agent.OS -equals Windows_NT
+        timeoutInMinutes: 15
+        steps:
+          - checkout: self
+            persistCredentials: false
+
+          - task: DownloadPipelineArtifact@2
+            displayName: Download tested application
+            inputs:
+              buildType: current
+              artifactName: dotnet-shipping
+              targetPath: $(Pipeline.Workspace)/dotnet-shipping
+
+          - task: PowerShell@2
+            displayName: Deploy and check website
+            inputs:
+              targetType: filePath
+              filePath: $(Build.SourcesDirectory)/CI-CD/dotnet-azure-pipelines/deploy.ps1
+              arguments: '-ArtifactDirectory "$(Pipeline.Workspace)/dotnet-shipping" -ImageTag "$(Build.SourceVersion)"'
+              workingDirectory: $(Build.SourcesDirectory)
+```

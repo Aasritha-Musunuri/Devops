@@ -22,6 +22,10 @@ The run is in a private Azure DevOps project. Access is required to open it, and
 
 The stages view showed green checks for **Build and test** and **Deploy to local Docker**. The Tests tab showed:
 
+![Build and deployment stages completed successfully](screenshots/01-stages.png)
+
+![Azure Pipelines test results showing 11 passed and zero failed](screenshots/02-tests.png)
+
 ```text
 Total tests: 11
 Passed:      11
@@ -50,6 +54,8 @@ Finishing: Deploy and check website
 
 The step completed successfully. In `deploy.ps1`, this message is printed only after the new container passes the health endpoint, quote calculation, and webpage checks.
 
+![Successful Docker deployment with the source commit as the image tag](screenshots/03-deployment.png)
+
 ## Browser check
 
 The application at `localhost:8083` returned:
@@ -61,6 +67,8 @@ Total payable:   Rs 549
 ```
 
 The application is bound to `127.0.0.1:8083` on the deployment host.
+
+![Shipping calculator showing a 499 rupee order, 50 rupee shipping, and 549 rupee total](screenshots/04-website.png)
 
 ## Image-to-commit check
 
@@ -77,6 +85,8 @@ dotnet-shipping:2206ff675f4b7811dbd46b394b314ace1f026b3e
 ```
 
 The tag matches the source commit for the successful pipeline run. Together with the successful deployment checks, this confirms which version was running during verification.
+
+![Docker inspection output matching the deployed source commit](screenshots/05-image-tag.png)
 
 ## Warnings and limits
 

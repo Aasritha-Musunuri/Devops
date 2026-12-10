@@ -19,6 +19,8 @@ The first complete Azure Pipelines run passed on **9 December 2026**:
 
 [Read the setup and pipeline walkthrough](WALKTHROUGH.md). [Read the recorded verification results](docs/EVIDENCE.md).
 
+![Successful Azure Pipelines build and local Docker deployment](docs/screenshots/01-stages.png)
+
 ## Project reference
 
 - [Pipeline YAML](azure-pipelines.yml): build, test, artifact publication, and local deployment stages.

@@ -1,12 +1,12 @@
 # Shipping Quote: .NET with Azure Pipelines
 
-## What we built
+## Project overview
 
 This is the second delivery toolchain for the same shipping-calculator application. The first version uses Java, Maven, and GitHub Actions. This version uses C#, ASP.NET Core, NuGet, and Azure Pipelines.
 
-We reused the webpage and shipping rules so we could focus on what changes in the delivery process. Orders below Rs 500 have Rs 50 shipping. Orders of Rs 500 or more have free shipping. The backend validates the amount and returns the quote; the webpage displays it.
+The Java and .NET versions use the same webpage and shipping rules, making the two build and deployment toolchains easier to compare. Orders below Rs 500 have Rs 50 shipping. Orders of Rs 500 or more have free shipping. The backend validates the amount and returns the quote; the webpage displays it.
 
-This project uses **modern .NET 10**, not the Windows-only .NET Framework. The application runs as a Linux container through Docker Desktop. IIS was discussed as an earlier possibility but was not used in the completed project.
+This project uses **modern .NET 10**, not the Windows-only .NET Framework. The application runs as a Linux container through Docker Desktop. 
 
 ## Where the code and application live
 
@@ -40,9 +40,9 @@ Docker Desktop: Linux application container
 http://localhost:8083 on the laptop
 ```
 
-The laptop was used because we had no remote application-hosting environment configured. An Azure subscription was linked to create the Azure DevOps organization, but we did not create an Azure VM, App Service, AKS cluster, or container registry for deployment.
+Deployment uses a local Windows host with Docker Desktop. Azure DevOps runs the pipeline; the application container runs on the local host.
 
-The laptop serves as the application host. `localhost` always refers to the computer opening the URL, so an interviewer cannot reach this laptop by typing the same URL on another machine. A remote server and suitable network access would be a separate deployment destination.
+Docker binds the application to `127.0.0.1:8083` on the deployment host and forwards requests to port 8080 inside the container.
 
 ## The files
 
@@ -93,25 +93,25 @@ The angle-bracket values above describe directories supplied by the pipeline; re
 
 There are 11 tests: four shipping-value cases, rejection of a negative amount, and six HTTP tests for the page, health, quote responses, invalid input, unknown routes, and POST rejection. These are functional tests, not security scans or load tests.
 
-## How we set up Azure DevOps
+## Azure DevOps configuration
 
-We created an Azure DevOps organization linked to the available Azure subscription, then created the private project. During GitHub authorization, the wrong GitHub account was initially selected. Switching to `Aasritha-Musunuri` let us select the correct repository. The Azure Pipelines GitHub App was installed with access limited to `Devops` rather than all repositories.
+The Azure DevOps organization contains a private project connected to `Aasritha-Musunuri/Devops`. The Azure Pipelines GitHub App has access to the `Devops` repository.
 
-In Pipelines, we selected GitHub, the `Devops` repository, and the existing YAML path:
+The pipeline uses GitHub as its source and reads this existing YAML file from `main`:
 
 ```text
 /CI-CD/dotnet-azure-pipelines/azure-pipelines.yml
 ```
 
-The folder was originally named `dotnet-shipping`. We renamed it to `dotnet-azure-pipelines` and updated the source paths and trigger filters. The artifact name, image name, and container name remain `dotnet-shipping`; they do not have to match the repository folder name.
+The source folder is `dotnet-azure-pipelines`. The artifact, image, and container are named `dotnet-shipping`. The YAML uses the source folder for checkout paths and the artifact name for the build-to-deploy handoff.
 
-We created the self-hosted pool `ShippingLocal` in Organization settings. Auto-provisioning the pool in projects makes the pool available there; it is different from authorizing every pipeline to use it.
+The self-hosted pool `ShippingLocal` is configured in Organization settings. Auto-provisioning the pool in projects makes the pool available there; it is different from authorizing every pipeline to use it.
 
 ## Registering the local Azure agent
 
 The Azure Pipelines agent is separate from the GitHub Actions runner used by Java. They connect to different orchestration services and cannot accept each other's jobs.
 
-We downloaded the Windows x64 Azure agent package offered by the portal, extracted it under `C:\Users\yaswa\azure-pipelines-agent`, and ran `config.cmd`.
+The Windows x64 Azure Pipelines agent is installed in `$env:USERPROFILE\azure-pipelines-agent` and registered through `config.cmd`.
 
 The registration choices were:
 
@@ -124,7 +124,7 @@ The registration choices were:
 - Run as a Windows service: No.
 - Configure automatic Windows sign-in: No.
 
-We started `run.cmd` and waited for `Listening for Jobs`. The agent makes the laptop available to Azure Pipelines. It is not itself the website server; it runs the commands that create and update the application container.
+Start the agent with `run.cmd` and wait for `Listening for Jobs`. The agent executes deployment commands; Docker runs the application container.
 
 The work directory contains generated checkouts and downloaded artifacts. Make source changes in the normal project folder, not inside the agent's checkout. Tokens and agent credential files stay outside the source repository.
 
@@ -140,7 +140,7 @@ This creates a date-and-revision run name such as `shipping-20261209.1`. It is n
 
 `trigger` selects pushes to `main` that change this project directory. A merge into `main` produces a push to that branch and can trigger the same process. `pr` selects pull requests targeting `main` and changing that directory. The GitHub integration must be connected for those events to reach Azure Pipelines.
 
-Our verified first run was started manually. Push and PR triggers are configured, but we did not record separate trigger demonstrations in the supplied evidence.
+The recorded first run was started manually on `main`. Push and pull-request triggers are configured in the YAML.
 
 ### Parameters and variables
 
@@ -176,13 +176,13 @@ The `DeployShipping` job selects `ShippingLocal`, with a demand that the agent O
 
 It checks out the deployment files and uses `DownloadPipelineArtifact@2` with `buildType: current`. This downloads the published application from the same pipeline run, not an arbitrary latest build. The files go under `$(Pipeline.Workspace)/dotnet-shipping`.
 
-`PowerShell@2` invokes `deploy.ps1`, passing the artifact directory and commit SHA. The script is executed on the laptop agent, where Docker Desktop is available. We did not change the machine-wide PowerShell policy for this Azure task; task execution is handled by Azure's PowerShell task.
+`PowerShell@2` invokes `deploy.ps1`, passing the artifact directory and commit SHA. The script is executed on the laptop agent, where Docker Desktop is available. Azure's PowerShell task handles script execution for this job.
 
 ## What happens during deployment
 
 `Dockerfile.deploy` starts from Microsoft's ASP.NET Core 10 runtime image, copies the published application into `/app`, sets port 8080, selects the built-in non-root user, and starts `dotnet Shipping.Web.dll`.
 
-It does not restore packages or recompile the application. CI already published the tested files. A new Docker image is built around those files on the laptop. We did not upload this image to Docker Hub or Azure Container Registry.
+It does not restore packages or recompile the application. CI already published the tested files. A new Docker image is built around those files on the laptop. The image is stored in the deployment host's local Docker engine.
 
 `deploy.ps1` performs the replacement:
 
@@ -200,9 +200,9 @@ The runtime image and container are different things. The image packages the pub
 
 There is a short interruption while containers are replaced. This is not a rolling or zero-downtime deployment. The YAML does not implement a deployment lock, so avoid overlapping runs targeting this same container. Old image tags are not automatically cleaned up.
 
-## What we ran locally before the pipeline
+## Local build and verification
 
-We first built and started the application manually through Docker. That let us check the C# backend and reused webpage before connecting Azure Pipelines. The local build ran all 11 tests.
+The application was built and checked locally before the Azure pipeline was connected. The local Docker build ran all 11 tests.
 
 From the project directory, the commands were:
 
@@ -211,9 +211,9 @@ docker build -t dotnet-shipping:local .
 docker run -d --name dotnet-shipping -p 127.0.0.1:8083:8080 dotnet-shipping:local
 ```
 
-Do not repeat `docker run` with the same container name if it already exists. Rebuilding is needed after source or Dockerfile changes, not each time you view the application. Our local `Dockerfile` uses a multi-stage source build; the deployment Dockerfile uses the published pipeline artifact.
+Do not repeat `docker run` with the same container name if it already exists. Rebuilding is needed after source or Dockerfile changes, not each time the application is opened. The local `Dockerfile` uses a multi-stage source build; the deployment Dockerfile uses the published pipeline artifact.
 
-We used these read-only checks while learning:
+Useful inspection commands:
 
 ```powershell
 docker ps --filter name=dotnet-shipping
@@ -224,7 +224,7 @@ Invoke-RestMethod 'http://localhost:8083/api/shipping?amount=499'
 
 The logs showed the server listening on port 8080 inside the container. `Hosting environment: Production` describes an ASP.NET configuration mode, not a claim of production cloud hosting. A 400 response for a negative amount was expected. The browser's missing favicon returned 404 without affecting the calculator.
 
-## What the successful Azure run proved
+## Verified deployment
 
 Run **shipping-20261209.1** passed both stages on 9 December 2026. The Tests tab reported 11 passed and zero failed. The application artifact was published, downloaded by `Aashree`, packaged, and deployed.
 
@@ -236,23 +236,15 @@ dotnet-shipping:2206ff675f4b7811dbd46b394b314ace1f026b3e
 
 The terminal inspection matched the pipeline commit, and the webpage showed Rs 499 plus Rs 50 shipping equals Rs 549. [The evidence record](docs/EVIDENCE.md) includes the run URL, observations, warnings, and screenshot filenames.
 
-The run warned that available memory on the laptop was below 5%, but still succeeded. We recorded that warning rather than presenting the run as warning-free.
+The run succeeded with low-memory warnings on the deployment host. Available memory was below 5% during parts of the job.
 
-## Showing the project in an interview
+## Deployment requirements
 
-A brief explanation:
+Docker Desktop must be running in Linux container mode, and the Azure Pipelines agent must be online for new deployments. An existing application container can continue running after the agent stops. The deployment host and Docker engine must remain available to serve requests.
 
-> I implemented the shipping calculator in ASP.NET Core and built its CI/CD pipeline in Azure Pipelines, using source code stored in GitHub. The build stage runs on a Microsoft-hosted Ubuntu agent. It restores NuGet packages, compiles the solution, runs 11 tests, and publishes the application artifact. After success on main, a Windows self-hosted agent on my laptop downloads that same artifact and deploys it as a Linux container through Docker Desktop. The deployment script tags the image with the source commit and verifies health, the webpage, and the calculation. I used local hosting for the practice environment rather than provisioning a cloud server.
+The Azure run link requires access to the private project. Logs and artifacts follow the configured retention policy; the evidence record preserves the verified run details.
 
-For a demonstration, show the YAML, the two passing stages, test results, deployment output, the running page, and the matching Docker image tag. The Azure project is private, so the run link alone may not be accessible to an interviewer.
-
-The Azure credit trial and Azure DevOps' free service allowances are separate. This exercise used local application hosting and the available pipeline allowance, with no paid cloud application host created. Check the organization's current billing and pipeline entitlements before future runs; a recorded success is not a promise of permanent service availability.
-
-Code and documentation remain in GitHub. Pipeline logs and artifacts have retention policies, which is why preserving sanitized evidence is useful. The local application does not depend on Azure remaining signed in after it has been deployed, but Docker and the laptop must remain available to serve it. The agent must be online for new deployments.
-
-Not implemented here: .NET Framework/IIS, SAST, DAST, Kubernetes, Helm, Terraform, Ansible, registry publishing, public HTTPS hosting, or production monitoring. Those are separate exercises or future improvements.
-
-## Running another demonstration
+## Running the pipeline again
 
 Start Docker Desktop, then use a separate terminal for the agent:
 

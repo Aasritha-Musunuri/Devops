@@ -1,6 +1,6 @@
 # Shipping Quote with .NET and Azure Pipelines
 
-The same shipping calculator as the Java project, with an ASP.NET Core backend. The webpage and rules are shared across the exercises so the focus stays on the build and deployment tools.
+A shipping calculator built with ASP.NET Core. It uses the same webpage and shipping rules as the Java version, with a separate C# backend and Azure pipeline.
 
 Orders below Rs 500 have a Rs 50 shipping charge. Orders of Rs 500 or more have free shipping. Amounts must be non-negative whole rupees.
 
@@ -29,8 +29,6 @@ The first complete Azure Pipelines run passed on **9 December 2026**:
 - [C# application](src/Shipping.Web/Program.cs) and [shipping calculation](src/Shipping.Web/ShippingCalculator.cs).
 - [Automated tests](tests/Shipping.Tests/ShippingTests.cs).
 - [Evidence record](docs/EVIDENCE.md) and [screenshot folder](docs/screenshots/).
-
-The evidence record lists filenames for the screenshots. The original images will be added separately; no screenshot links are embedded until the files are available.
 
 ## Run locally with Docker
 
@@ -88,7 +86,7 @@ The pipeline is connected to the GitHub repository through Azure DevOps. The ste
 
 In the private Azure DevOps project, choose **Pipelines > New pipeline > GitHub**, select the `Devops` repository, then choose **Existing Azure Pipelines YAML file** and `/CI-CD/dotnet-azure-pipelines/azure-pipelines.yml` on `main` after the files are pushed.
 
-The Build stage uses the free Microsoft-hosted Ubuntu allocation. It restores packages, compiles, runs tests, and saves the published application as a pipeline artifact. Stay within the organization's free limits; do not purchase extra parallel jobs for this exercise.
+The Build stage uses the free Microsoft-hosted Ubuntu allocation. It restores packages, compiles, runs tests, and saves the published application as a pipeline artifact. 
 
 The Deploy stage requires an Azure Pipelines Windows self-hosted agent in an agent pool named `ShippingLocal`. The existing GitHub Actions runner cannot accept Azure Pipelines jobs. Register an Azure agent separately, keep its credentials private, and authorize only this pipeline to use its pool. Keep Docker Desktop running in Linux mode.
 

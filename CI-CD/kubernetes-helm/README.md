@@ -2,6 +2,10 @@
 
 This project reuses the [.NET shipping application](../dotnet-azure-pipelines/) and deploys it to a local Minikube cluster using Helm.
 
+GitHub Actions builds and tests the application, publishes its Docker image, and records the image tag in Git. Argo CD watches that configuration and deploys it to Kubernetes.
+
+Read the [walkthrough](WALKTHROUGH.md) for the complete setup, pipeline YAML explanation, and deployment verification. The [deployment evidence](docs/EVIDENCE.md) includes the pipeline, Argo CD, and before-and-after website screenshots.
+
 ## Local deployment
 
 Run these commands from the repository root with Docker Desktop and Minikube running.
@@ -52,7 +56,7 @@ The [Argo CD application](argocd/application.yaml) watches the chart on `main`. 
 ### Connect Argo CD
 
 1. Push the chart and workflow to GitHub and wait for the first successful workflow run.
-2. Open the `shipping-k8s` package under the GitHub account's Packages page and change its visibility to **Public**. New packages can be private by default. Kubernetes needs public pull access for this setup.
+2. Open **Package settings** for `shipping-k8s` and check its visibility. It must be **Public** for this setup; if it already is, no change is needed. Package visibility is separate from repository visibility.
 3. Confirm `values-gitops.yaml` in GitHub contains a commit SHA rather than `pending-first-build`.
 4. Apply the application definition:
 

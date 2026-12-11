@@ -1,0 +1,4 @@
+image:
+  repository: ghcr.io/aasritha-musunuri/shipping-k8s
+  tag: pending-first-build
+  pullPolicy: IfNotPresent

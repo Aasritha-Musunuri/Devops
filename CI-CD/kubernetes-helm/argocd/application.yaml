@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shipping
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Aasritha-Musunuri/Devops.git
+    targetRevision: main
+    path: CI-CD/kubernetes-helm/chart
+    helm:
+      releaseName: shipping
+      valueFiles:
+        - values.yaml
+        - values-gitops.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shipping-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

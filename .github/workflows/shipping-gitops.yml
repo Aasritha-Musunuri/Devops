@@ -1,0 +1,80 @@
+name: Shipping Kubernetes GitOps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CI-CD/dotnet-azure-pipelines/**'
+      - 'CI-CD/kubernetes-helm/**'
+      - '!CI-CD/kubernetes-helm/chart/values-gitops.yaml'
+      - '.github/workflows/shipping-gitops.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'CI-CD/dotnet-azure-pipelines/**'
+      - 'CI-CD/kubernetes-helm/**'
+      - '.github/workflows/shipping-gitops.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shipping-gitops-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and build image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run application tests
+        working-directory: CI-CD/dotnet-azure-pipelines
+        run: dotnet test Shipping.sln -c Release
+      - name: Publish tested application
+        working-directory: CI-CD/dotnet-azure-pipelines
+        run: dotnet publish src/Shipping.Web/Shipping.Web.csproj -c Release --no-build -o "$RUNNER_TEMP/shipping"
+      - name: Build runtime image
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build --label org.opencontainers.image.source=https://github.com/Aasritha-Musunuri/Devops --label "org.opencontainers.image.revision=$IMAGE_TAG" -f CI-CD/dotnet-azure-pipelines/Dockerfile.deploy -t "ghcr.io/aasritha-musunuri/shipping-k8s:$IMAGE_TAG" "$RUNNER_TEMP/shipping"
+      - name: Publish image to GitHub Container Registry
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+          docker push "ghcr.io/aasritha-musunuri/shipping-k8s:$IMAGE_TAG"
+          docker logout ghcr.io
+
+  update-git:
+    name: Update deployment image in Git
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Record published image tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ github.sha }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: python CI-CD/kubernetes-helm/update-image.py

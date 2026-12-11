@@ -1,4 +1,4 @@
 image:
   repository: ghcr.io/aasritha-musunuri/shipping-k8s
-  tag: 25677f4f134ce76e399be35b20b906e4118fc9a2
+  tag: 8845ce4febff44889c30c009be671b1afc4fe3cb
   pullPolicy: IfNotPresent

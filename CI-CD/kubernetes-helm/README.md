@@ -74,4 +74,15 @@ kubectl --context minikube -n shipping-lab get deployment shipping -o jsonpath='
 
 Compare the running image tag with the source commit shown by the workflow. To roll back, restore a previous published image tag in `values-gitops.yaml` in Git. Argo CD then applies that version.
 
-The application has been deployed manually through Helm on Minikube. End-to-end GitOps deployment is the next verification step.
+## Verified deployment
+
+On 11 December 2026, changing the website heading from "made simple" to "made easy" triggered the GitOps workflow. Both jobs passed, Argo CD reported **Synced / Healthy**, and the Kubernetes Deployment referenced the new commit-tagged image. An HTTP request through the local port-forward confirmed that the server returned the updated heading.
+
+- [Workflow run](https://github.com/Aasritha-Musunuri/Devops/actions/runs/48742335525)
+- Source commit: `25677f4f134ce76e399be35b20b906e4118fc9a2`
+- Image: `ghcr.io/aasritha-musunuri/shipping-k8s:25677f4f134ce76e399be35b20b906e4118fc9a2`
+- Deployment: `shipping` in namespace `shipping-lab`
+
+The port-forward disconnected when the old Pod was replaced. Restarting it restored local access; no application redeployment was needed.
+
+See [deployment evidence](docs/EVIDENCE.md) for screenshot filenames and verification commands.

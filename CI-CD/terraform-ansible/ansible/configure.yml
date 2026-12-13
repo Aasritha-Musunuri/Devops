@@ -1,0 +1,97 @@
+---
+- name: Configure the shipping web entry point
+  hosts: all
+  gather_facts: false
+
+  pre_tasks:
+    - name: Install Python if the base container does not have it
+      ansible.builtin.raw: |
+        set -e
+        if ! command -v python3 >/dev/null 2>&1; then
+          apt-get update && apt-get install -y python3
+          echo PYTHON_INSTALLED
+        fi
+      register: python_bootstrap
+      changed_when: "'PYTHON_INSTALLED' in python_bootstrap.stdout"
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Configure routing to the shipping application
+      ansible.builtin.template:
+        src: shipping.conf.j2
+        dest: /etc/nginx/sites-available/default
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Reload Nginx
+
+    - name: Check Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Start Nginx in the container
+      ansible.builtin.shell: |
+        set -eu
+        pid=$(cat /run/nginx.pid 2>/dev/null || true)
+        case "$pid" in
+          ''|*[!0-9]*) running=false ;;
+          *)
+            if kill -0 "$pid" 2>/dev/null &&
+               [ "$(cat "/proc/$pid/comm" 2>/dev/null || true)" = nginx ]; then
+              running=true
+            else
+              running=false
+            fi
+            ;;
+        esac
+        if [ "$running" = true ]; then
+          echo NGINX_ALREADY_RUNNING
+        else
+          nginx
+          echo NGINX_STARTED
+        fi
+      args:
+        executable: /bin/sh
+      register: nginx_start
+      changed_when: "'NGINX_STARTED' in nginx_start.stdout"
+
+    - name: Apply configuration changes before checking the application
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check application health through Nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1/health
+        return_content: true
+        status_code: 200
+      register: shipping_health
+      until: shipping_health.status == 200
+      retries: 15
+      delay: 2
+
+    - name: Verify the health response
+      ansible.builtin.assert:
+        that:
+          - shipping_health.json.status == 'ok'
+
+    - name: Check the shipping calculation through Nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1/api/shipping?amount=499
+        return_content: true
+        status_code: 200
+      register: shipping_quote
+
+    - name: Verify the shipping charge and total
+      ansible.builtin.assert:
+        that:
+          - shipping_quote.json.shipping == 50
+          - shipping_quote.json.total == 549
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.command: nginx -s reload

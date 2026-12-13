@@ -1,0 +1,76 @@
+# Shipping application with Terraform and Ansible
+
+This local lab separates infrastructure provisioning from Linux configuration. Terraform manages a Docker network, an Ubuntu container, and a shipping application container. Ansible installs and configures Nginx in the Ubuntu container as the web entry point for the application.
+
+Ubuntu on WSL runs the tools. Docker Desktop provides the container engine. The target is a Linux container, not a virtual machine, and does not run systemd. Ansible connects through Docker's command-line interface rather than SSH.
+
+Request flow: **browser on port 8086 → Nginx → shipping application on port 8080 inside the Docker network**.
+
+## Initialise Terraform
+
+Run these commands in the Ubuntu-24.04 terminal:
+
+```bash
+cd "/mnt/c/Users/yaswa/Desktop/My Devops Projects/CI-CD/terraform-ansible/terraform"
+terraform init
+terraform validate
+terraform plan
+```
+
+`init` downloads the Docker provider and writes a dependency lock file. `validate` checks the configuration. `plan` previews the infrastructure changes without applying them.
+
+### WSL provider-download workaround
+
+If Terraform cannot resolve or reach the registry while `curl -4` works, run:
+
+```bash
+bash init-ipv4.sh
+```
+
+The helper downloads the pinned Linux x86_64 provider and its published checksums from the provider's GitHub release using HTTPS over IPv4. It checks the archive's SHA-256 checksum, then runs `terraform init -plugin-dir` against a local provider mirror. Terraform does not need to query the registry for this initialisation. The downloaded files remain under the ignored `.terraform/` directory.
+
+The checksum is obtained from the same release; this check detects corruption but is not an independent verification of the publisher's signing key. Terraform can report the locally installed provider as unauthenticated. Keep the resulting lock file for subsequent integrity checks.
+
+The initial configuration declares an Ubuntu image, a separate Docker network, and a container named `shipping-ansible-host`. Port 8086 is reserved for the web entry point; it will not serve a page until Ansible configures the web server.
+
+Terraform state stays local and is excluded from Git. Commit `.terraform.lock.hcl` to preserve the provider selection. Do not use an ephemeral CI runner to apply this local infrastructure without preserving and coordinating its state.
+
+## Current status
+
+The manual deployment was verified on 13 December 2026:
+
+- Terraform created the network and containers.
+- Ansible configured Nginx and passed the application health and shipping-calculation checks.
+- A repeat Ansible run returned `changed=0` and `failed=0`.
+- The website worked through Nginx at port 8086.
+
+The application uses an existing published image from the Kubernetes project. A dedicated CI/CD workflow for building new versions and running Terraform and Ansible has not been added yet.
+
+## Configure the web entry point
+
+From the `terraform` directory, review and apply the additional application image and container:
+
+```bash
+terraform plan
+terraform apply
+```
+
+Then run the playbook from the project directory:
+
+```bash
+cd ..
+ansible-playbook -i ansible/inventory.yml ansible/configure.yml --syntax-check
+ansible-playbook -i ansible/inventory.yml ansible/configure.yml
+```
+
+Ansible connects to `shipping-ansible-host` through Docker, bootstraps Python if needed, installs Nginx, and writes its routing configuration. Nginx forwards requests to `shipping-ansible-app:8080` over the project network. The playbook checks the health endpoint and a shipping calculation through Nginx.
+
+The Ubuntu target is a container without systemd, so the playbook starts Nginx directly. This is a configuration-management lab rather than a full Linux VM setup. The browser entry point is http://localhost:8086 once configuration succeeds. The application container has no published host port.
+
+## Nginx startup check
+
+The first playbook run encountered an empty `/run/nginx.pid` file. Checking only whether that file existed caused the start task to skip Nginx, and the reload failed. The corrected task checks for a live Nginx process before deciding whether to start it.
+
+## Files kept local
+
+Terraform state, its backups, provider downloads, and saved plan files are excluded from Git. The dependency lock file is committed to record the provider version and local installation checksum. The existing Java, Azure Pipelines, and Kubernetes project files are separate from this lab.

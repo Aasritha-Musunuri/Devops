@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+*.auto.tfvars
+.venv/
+
+# Keep .terraform.lock.hcl in version control after terraform init.

@@ -44,7 +44,7 @@ The manual deployment was verified on 13 December 2026:
 - A repeat Ansible run returned `changed=0` and `failed=0`.
 - The website worked through Nginx at port 8086.
 
-The application uses an existing published image from the Kubernetes project. A dedicated CI/CD workflow for building new versions and running Terraform and Ansible has not been added yet.
+The manual application deployment uses an existing published image from the Kubernetes project. A dedicated [CI/CD workflow](../../.github/workflows/terraform-ansible.yml) is now prepared locally; its first automated run has not been verified.
 
 ## Configure the web entry point
 
@@ -74,3 +74,30 @@ The first playbook run encountered an empty `/run/nginx.pid` file. Checking only
 ## Files kept local
 
 Terraform state, its backups, provider downloads, and saved plan files are excluded from Git. The dependency lock file is committed to record the provider version and local installation checksum. The existing Java, Azure Pipelines, and Kubernetes project files are separate from this lab.
+
+## CI/CD setup
+
+The build job runs on a standard GitHub-hosted Ubuntu runner. It tests and publishes the .NET application, builds the runtime image, and uploads it to the existing public `shipping-k8s` package. Tags use `ta-<source-commit>` to keep this pipeline's images distinct from the Kubernetes project's images.
+
+The deployment job runs on the local Ubuntu runner with labels `self-hosted`, `Linux`, `X64`, and `terraform-ansible`. It runs only for `main`, outside pull requests. Pull-request validation runs on GitHub-hosted runners.
+
+### Preserve the existing Terraform state
+
+Run this once from the original project in Ubuntu, before starting the pipeline:
+
+```bash
+cd "/mnt/c/Users/yaswa/Desktop/My Devops Projects/CI-CD/terraform-ansible"
+bash scripts/prepare-state.sh
+```
+
+The helper copies the existing infrastructure state, an initial backup, and the downloaded provider mirror into `~/devops-state/terraform-ansible`. It will not overwrite an existing persistent state file. These files stay outside the runner's checkout and outside Git.
+
+After this preparation, the persistent state is authoritative. Do not continue applying from the old state in the original `terraform` directory. Use the deployment script, which initialises the local backend with the persistent state path. Retain the original state as a migration backup.
+
+### Deployment steps
+
+`scripts/deploy.sh` takes the published image name as its argument. It validates the image tag, locks the local deployment directory, initialises Terraform from the local provider mirror, validates the configuration, saves a plan, and applies that exact plan. It refuses to proceed if the prepared state or mirror is missing.
+
+After Terraform replaces the application container, the script runs Ansible with `force_nginx_reload=true`. Nginx must reload even when its configuration text is unchanged, because the replacement application container can have a new network address. Health, shipping-calculation, and webpage checks run through Nginx. The script also compares the running container's image ID with the requested image's ID.
+
+The saved plan is removed on exit; state and its local backup remain in the persistent directory. Local file locking and workflow concurrency prevent overlapping deployments using this setup. The pipeline has no automatic rollback; deployment errors fail the job and need investigation.

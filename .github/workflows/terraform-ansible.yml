@@ -1,0 +1,86 @@
+name: Shipping Terraform and Ansible
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CI-CD/dotnet-azure-pipelines/**'
+      - 'CI-CD/terraform-ansible/**'
+      - '.github/workflows/terraform-ansible.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'CI-CD/dotnet-azure-pipelines/**'
+      - 'CI-CD/terraform-ansible/**'
+      - '.github/workflows/terraform-ansible.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shipping-terraform-ansible-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, test and publish image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test application
+        working-directory: CI-CD/dotnet-azure-pipelines
+        run: dotnet test Shipping.sln -c Release
+      - name: Publish tested application
+        working-directory: CI-CD/dotnet-azure-pipelines
+        run: dotnet publish src/Shipping.Web/Shipping.Web.csproj -c Release --no-build -o "$RUNNER_TEMP/shipping"
+      - name: Check deployment script syntax
+        run: |
+          bash -n CI-CD/terraform-ansible/scripts/prepare-state.sh
+          bash -n CI-CD/terraform-ansible/scripts/deploy.sh
+          bash -n CI-CD/terraform-ansible/terraform/init-ipv4.sh
+      - name: Build application image
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build --label org.opencontainers.image.source=https://github.com/Aasritha-Musunuri/Devops --label "org.opencontainers.image.revision=$IMAGE_TAG" -f CI-CD/dotnet-azure-pipelines/Dockerfile.deploy -t "ghcr.io/aasritha-musunuri/shipping-k8s:ta-$IMAGE_TAG" "$RUNNER_TEMP/shipping"
+      - name: Publish image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+          docker push "ghcr.io/aasritha-musunuri/shipping-k8s:ta-$IMAGE_TAG"
+          docker logout ghcr.io
+
+  deploy:
+    name: Deploy with Terraform and configure with Ansible
+    needs: build
+    if: github.repository == 'Aasritha-Musunuri/Devops' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, Linux, X64, terraform-ansible]
+    timeout-minutes: 20
+    concurrency:
+      group: shipping-terraform-ansible-local
+      cancel-in-progress: false
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Deploy and verify shipping application
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: bash CI-CD/terraform-ansible/scripts/deploy.sh "ghcr.io/aasritha-musunuri/shipping-k8s:ta-$IMAGE_TAG"

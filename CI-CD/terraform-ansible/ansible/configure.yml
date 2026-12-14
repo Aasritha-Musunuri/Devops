@@ -33,7 +33,8 @@
 
     - name: Check Nginx configuration
       ansible.builtin.command: nginx -t
-      changed_when: false
+      changed_when: force_nginx_reload | default(false) | bool
+      notify: Reload Nginx
 
     - name: Start Nginx in the container
       ansible.builtin.shell: |
@@ -91,6 +92,18 @@
         that:
           - shipping_quote.json.shipping == 50
           - shipping_quote.json.total == 549
+
+    - name: Check the website through Nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        return_content: true
+        status_code: 200
+      register: shipping_page
+
+    - name: Verify the website content
+      ansible.builtin.assert:
+        that:
+          - "'id=\"quote-form\"' in shipping_page.content"
 
   handlers:
     - name: Reload Nginx

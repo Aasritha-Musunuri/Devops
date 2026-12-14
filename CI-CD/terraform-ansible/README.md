@@ -44,7 +44,9 @@ The manual deployment was verified on 13 December 2026:
 - A repeat Ansible run returned `changed=0` and `failed=0`.
 - The website worked through Nginx at port 8086.
 
-The manual application deployment uses an existing published image from the Kubernetes project. A dedicated [CI/CD workflow](../../.github/workflows/terraform-ansible.yml) is now prepared locally; its first automated run has not been verified.
+The [CI/CD workflow](../../.github/workflows/terraform-ansible.yml) completed successfully on 14 December 2026. Both the build/publish job and the local Terraform/Ansible deployment job passed. The running container's source revision matched the first pipeline commit, `16cee8489046245d927f7d5b75002cfb61b64950`. The later shared badge update also passed both jobs in [run 49271413751](https://github.com/Aasritha-Musunuri/Devops/actions/runs/49271413751).
+
+Read the [walkthrough](WALKTHROUGH.md) for the tool roles, pipeline steps, and state handling. [Deployment evidence](docs/EVIDENCE.md) records the verified runs and screenshot filenames.
 
 ## Configure the web entry point
 
